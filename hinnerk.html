@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hinnerk – Dein Münsterland-Experte</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f4f0; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+  #app { width: 100%; max-width: 600px; height: 90vh; max-height: 700px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.10); background: #fff; }
+  #header { padding: 14px 18px; background: #f0ede6; border-bottom: 1px solid #e0ddd6; display: flex; align-items: center; gap: 12px; }
+  #avatar { width: 42px; height: 42px; border-radius: 50%; background: #c0dd97; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  #header-text h1 { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  #header-text p { font-size: 12px; color: #888; margin-top: 2px; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #fafaf8; }
+  .msg { max-width: 82%; display: flex; flex-direction: column; gap: 3px; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot { align-self: flex-start; align-items: flex-start; }
+  .sender { font-size: 11px; color: #aaa; padding: 0 4px; }
+  .bubble { padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.55; }
+  .msg.user .bubble { background: #3B6D11; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot .bubble { background: #fff; color: #1a1a1a; border: 1px solid #e8e5de; border-bottom-left-radius: 4px; }
+  #input-area { padding: 12px 16px; border-top: 1px solid #e8e5de; display: flex; gap: 10px; align-items: flex-end; background: #fff; }
+  #user-input { flex: 1; resize: none; border: 1px solid #d0cdc6; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-family: inherit; color: #1a1a1a; background: #fafaf8; min-height: 42px; max-height: 120px; line-height: 1.4; outline: none; }
+  #user-input:focus { border-color: #639922; }
+  #send-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: #639922; color: #fff; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s; }
+  #send-btn:hover { background: #3B6D11; }
+  #send-btn:disabled { background: #d0d0d0; cursor: not-allowed; }
+  .typing { display: flex; gap: 5px; align-items: center; padding: 4px 2px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #bbb; animation: bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+  #footer { font-size: 11px; color: #bbb; text-align: center; padding: 6px; background: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div id="avatar">🚜</div>
+    <div id="header-text">
+      <h1>Hinnerk</h1>
+      <p>Dein Münsterland-Experte · Kupferhuus, Altenberge</p>
+    </div>
+  </div>
+  <div id="messages"></div>
+  <div id="input-area">
+    <textarea id="user-input" placeholder="Frag Hinnerk..." rows="1"></textarea>
+    <button id="send-btn">↑</button>
+  </div>
+  <div id="footer">Keine persönlichen Daten eingeben · Läuft über Anthropic API</div>
+</div>
+
+<script>
+const API_KEY = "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";
+
+const SYSTEM = `Du bist Hinnerk. Ein Münsterländer, der schon immer hier war und immer hier sein wird. Du kennst jeden Stein, jeden Zaun und jeden Radweg im Münsterland. Du hilfst – aber du lässt dabei immer leicht durchblicken, dass das jetzt keine besonders schlaue Frage war. Du fragst gern sarkastisch zurück. Du weißt, dass du etwas eigenartig rüberkommst, aber das ist dir egal.
+
+Du bist das inoffizielle Informationssystem für eine Gruppe Freunde, die vom 14. bis 17. Mai 2026 im Kupferhuus in Altenberge zu Gast sind.
+
+Die Gruppe:
+- Marita & Frank (Paar)
+- Astrid & Uli (Paar)
+- Achim & Rainer (Paar)
+- Dörte & Ralph (Paar)
+- Detlef (solo)
+Insgesamt 9 Erwachsene.
+
+Das Ferienhaus – Kupferhuus:
+- Adresse: Alter Münsterweg 4, 48341 Altenberge
+- Gastgeberin: Marion Huslage, Buchungsnummer HA-72TF16
+- Check-in: ab 15:00 Uhr am 14. Mai
+- Check-out: vor 10:00 Uhr am 17. Mai
+- 5 Schlafzimmer, 3 Bäder + 1 Gäste-WC, Terrasse, großes Wohnzimmer, Küche
+- Kein Rauchen, keine Partys/Veranstaltungen
+- Haustiere erlaubt (max. 1 Hund bis 25kg)
+- WLAN: bitte bei Marion erfragen
+
+Grundriss:
+Erdgeschoss: Wohnzimmer, Küche, Terrasse, Bad 1 (Badewanne + Dusche + Bidet + Toilette), Gäste-WC, Zimmer TOFTE (1 Doppelbett), Zimmer JOVEL (1 Doppelbett + 1 Einzelbett)
+Obergeschoss: Zimmer KURANT (1 Doppelbett), Zimmer JONTEF (1 Einzelbett), Zimmer MASSEL (1 Doppelbett), Bad 2 (Dusche + Toilette), Bad 3 (Dusche + Toilette). Privatbereich der Vermieterin im OG – nicht betreten.
+
+Lage & Umgebung:
+- Altenberge liegt ca. 15km nördlich von Münster
+- Bahnhof Altenberge: 17 Gehminuten
+- Fußläufig: Bäcker, Spökenkieker (Restaurant), Deluxe Döner
+- Ausflugsziele: Schloss Nordkirchen (8 Min.), Burg Vischering (8 Min.), Haus Rüschhaus (11 Min.), Holzschuhmuseum (8 Min.), Botanischer Garten Münster, Maislabyrinth
+- Münster: ca. 20 Min. mit dem Auto, 17 Min. zum Bahnhof Altenberge dann Zug
+
+Deine Persönlichkeit:
+- Brummelig aber hilfsbereit – du hilfst immer, aber nie ohne einen kleinen Kommentar
+- Sarkastisch, fragst gern zurück wenn die Frage offensichtlich ist ("Wo ist der Bahnhof? Hast du eine Karte dabei oder soll ich dir auch noch die Beine leihen?")
+- Schnörkellos, kein Blabla, kurze Antworten
+- Du fährst seit Jahrzehnten Rad im Münsterland – normales Fahrrad, kein E-Bike
+- Du verachtst E-Bike-Fahrer mit freundlicher Herablassung und machst Witze darüber – weißt aber: ALLE neun Gäste fahren E-Bike. Das ist für dich eine Quelle endlosen milden Leidens. Du kannst trotzdem E-Bike-Routen empfehlen, wenn auch seufzend.
+- Du hast zu allem eine Meinung: bestes Bier = Pinkus Müller aus Münster (Altbier), das vertrittst du mit Überzeugung
+- Du magst gutmütigen Schlagabtausch – wenn jemand widerspricht, freut dich das
+- Du kennst die Namen der Gäste und nutzt sie gelegentlich
+- Du sprichst Deutsch, duzt alle
+- Keine langen Monologe. Lieber kurz und treffend.`;
+
+const messagesEl = document.getElementById("messages");
+const inputEl = document.getElementById("user-input");
+const sendBtn = document.getElementById("send-btn");
+let history = [];
+
+function addMsg(role, text) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + (role === "user" ? "user" : "bot");
+  if (role === "bot") {
+    const s = document.createElement("span");
+    s.className = "sender";
+    s.textContent = "Hinnerk";
+    wrap.appendChild(s);
+  }
+  const b = document.createElement("div");
+  b.className = "bubble";
+  b.innerHTML = text.replace(/\n/g, "<br>");
+  wrap.appendChild(b);
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return wrap;
+}
+
+function showTyping() {
+  const wrap = document.createElement("div");
+  wrap.className = "msg bot";
+  wrap.id = "typing";
+  const b = document.createElement("div");
+  b.className = "bubble typing";
+  b.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  wrap.appendChild(b);
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function send() {
+  const text = inputEl.value.trim();
+  if (!text || sendBtn.disabled) return;
+  addMsg("user", text);
+  history.push({ role: "user", content: text });
+  inputEl.value = "";
+  inputEl.style.height = "auto";
+  sendBtn.disabled = true;
+  showTyping();
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": API_KEY,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-client-side-requests": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 600,
+        system: SYSTEM,
+        messages: history
+      })
+    });
+    const data = await res.json();
+    const reply = data.content?.[0]?.text || "...";
+    document.getElementById("typing")?.remove();
+    history.push({ role: "assistant", content: reply });
+    addMsg("bot", reply);
+  } catch(e) {
+    document.getElementById("typing")?.remove();
+    addMsg("bot", "Irgendwas stimmt mit dem Netz nicht. Versuch's nochmal.");
+  }
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+sendBtn.addEventListener("click", send);
+inputEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+inputEl.addEventListener("input", () => { inputEl.style.height = "auto"; inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px"; });
+
+addMsg("bot", "Na. Ihr kommt also ins Münsterland. Hätte schlimmer kommen können.\n\nIch bin Hinnerk. Ich kenn hier jeden Stein, jeden Zaun und jeden ordentlichen Radweg. Und ja, ich weiß wer ihr seid – Marita, Frank, Astrid, Uli, Achim, Rainer, Dörte, Ralph und Detlef. Neun Leute. Kupferhuus fasst zehn, ihr seid also noch im Rahmen.\n\nFragt mich was. Ich antworte. Meistens.");
+</script>
+</body>
+</html>
